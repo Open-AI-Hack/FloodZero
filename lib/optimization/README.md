@@ -196,3 +196,52 @@ Dias: AI may only explain the numbers and selections returned by this function. 
 Akhil: When rainfall changes, call scoreSite with the new scenario before createInterventionPlan. Budget or crew changes only require re-optimizing the scored sites. Display warnings, the heuristic meaning, the coverage disclaimer, and globallyOptimal status. Catch the Error for unknown scenarios and show input-validation feedback. Do not label discretized-exact or greedy results as unconditionally globally optimal.
 
 The functions do not modify inputs. Site objects in returned selectedSites still reference input objects; callers should copy them before editing returned sites.
+
+## Plan comparison
+
+`lib/optimization/index.ts` exports these functions, the `PlanComparison` type, and both disclaimer constants.
+
+```typescript
+createFirstComeBaseline(sites: ScoredSite[], constraints: PlanningConstraints): InterventionPlanResult
+comparePlans(sites: ScoredSite[], constraints: PlanningConstraints): PlanComparison
+```
+
+The first-come baseline checks sites in their original input order. It selects each valid site that fits both the remaining budget and the remaining crew hours. If a site exceeds either limit, the baseline skips it and continues checking later sites. The baseline is deterministic for a given input order, and reordering the input can change the selection. Its `selectedSites` are returned in selection order.
+
+Both plans use the same input validation, validation warnings, exclusions, and metric rounding. The first occurrence of each ID determines whether that site is eligible. Zero budget or zero crew capacity produces an empty selection. The baseline reports `algorithm: "first-come"` and `globallyOptimal: false`. It checks the supplied cost and hours directly.
+
+The comparison returns both plans, signed differences calculated as optimized minus first-come using the returned metrics, and the coverage and comparison disclaimers. `coveragePointsGain` is measured in percentage points. The three ID lists use UTF-16 code-unit ordering.
+
+Running `comparePlans(sample(30), constraints)` with the extreme-rainfall demo above produced the following output excerpt. The optimized plan selects 14 sites and the baseline selects 12.
+
+```json
+{
+  "optimized": {
+    "riskScoreCovered": 830.35,
+    "coveragePercentage": 50.85,
+    "totalCost": 24811,
+    "budgetRemaining": 189,
+    "totalHours": 23.75
+  },
+  "firstCome": {
+    "riskScoreCovered": 628.35,
+    "coveragePercentage": 38.48,
+    "totalCost": 18110,
+    "budgetRemaining": 6890,
+    "totalHours": 23.5
+  },
+  "difference": {
+    "riskScoreCoveredGain": 202,
+    "coveragePointsGain": 12.37,
+    "additionalSitesSelected": 2,
+    "costDifference": 6701,
+    "hoursDifference": 0.25
+  },
+  "disclaimers": [
+    "Coverage is the share of candidate risk-score selected, NOT flooding prevented and not a mitigation estimate.",
+    "This comparison covers prototype heuristic metrics only (risk-score coverage, cost, and crew hours) and does not estimate real-world flood reduction."
+  ]
+}
+```
+
+For Akhil, call `comparePlans` with sites in their arrival order and use its returned metrics and ID lists in the dashboard. Show `comparison.disclaimers` next to the comparison and label risk-score coverage as a prototype heuristic metric. Keep dashboard claims about gains limited to the reported prototype metrics.

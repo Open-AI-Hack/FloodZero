@@ -7,13 +7,18 @@
  * CEIL resource discretization guarantees feasibility;
  * DP is globally optimal only when all valid resources are exact unit multiples.
  * Units coarsen up to 32 times before a non-optimal greedy fallback is used.
- * All methods maximize integer hundredths of risk, then minimize real cost,
+ * Optimization methods prioritize integer hundredths of risk, then real cost,
  * real hours, and finally the lexicographically sorted ID list.
  * Zero budget or zero work capacity selects nothing, including free sites.
  */
 import type { ScoredSite } from "../../types/floodzero";
-import { COVERAGE_DISCLAIMER } from "./types";
-import type { InterventionPlanResult, OptimizationMetadata, PlanningConstraints } from "./types";
+import { COMPARISON_DISCLAIMER, COVERAGE_DISCLAIMER } from "./types";
+import type {
+  InterventionPlanResult,
+  OptimizationMetadata,
+  PlanComparison,
+  PlanningConstraints,
+} from "./types";
 export * from "./types";
 
 const MAX_CELLS = 60_000_000;
@@ -176,10 +181,7 @@ function greedy(sites: ScoredSite[], budget: number, capacity: number): Choice {
   return result;
 }
 
-export function createInterventionPlan(
-  sites: ScoredSite[],
-  constraints: PlanningConstraints,
-): InterventionPlanResult {
+function validateInputs(sites: ScoredSite[], constraints: PlanningConstraints) {
   const warnings: string[] = [];
   function normalize(name: string, value: number): number {
     if (!Number.isFinite(value) || value < 0) {
@@ -240,6 +242,55 @@ export function createInterventionPlan(
     excludedSiteIds,
     disclaimers: [COVERAGE_DISCLAIMER],
   };
+  return { budget, capacity, valid, warnings, metadata };
+}
+
+function summarizePlan(
+  input: ReturnType<typeof validateInputs>,
+  selectedSites: ScoredSite[],
+): InterventionPlanResult {
+  const { budget, capacity, valid, warnings, metadata } = input;
+  const totalCost = selectedSites.reduce((sum, s) => sum + s.estimatedCost, 0);
+  const totalHours = selectedSites.reduce((sum, s) => sum + s.estimatedHours, 0);
+  // Re-summing in canonical ID order can differ from DP's accumulation by an
+  // ulp. Tolerance applies only to this post-check, never to search feasibility.
+  const costTolerance = 1e-9 * Math.max(1, budget);
+  const hourTolerance = 1e-9 * Math.max(1, capacity);
+  if (totalCost - budget > costTolerance || totalHours - capacity > hourTolerance)
+    throw new Error("Optimizer selected an infeasible plan against real budget or capacity.");
+  const candidateRiskScore = valid.reduce((sum, s) => sum + s.riskScore, 0);
+  const riskScoreCovered = selectedSites.reduce((sum, s) => sum + s.riskScore, 0);
+  const coveragePercentage =
+    candidateRiskScore === 0 ? 0 : (riskScoreCovered / candidateRiskScore) * 100;
+  const numericOutputs = [
+    totalCost,
+    budget - totalCost,
+    totalHours,
+    candidateRiskScore,
+    riskScoreCovered,
+    coveragePercentage,
+  ];
+  if (numericOutputs.some((v) => !Number.isFinite(v) || !Number.isFinite(round(v))))
+    throw new Error("Plan totals exceed the finite numeric range.");
+  return {
+    selectedSites,
+    totalCost: round(totalCost),
+    budgetRemaining: round(budget - totalCost),
+    totalHours: round(totalHours),
+    riskScoreCovered: round(riskScoreCovered),
+    candidateRiskScore: round(candidateRiskScore),
+    coveragePercentage: round(coveragePercentage),
+    warnings,
+    metadata,
+  };
+}
+
+export function createInterventionPlan(
+  sites: ScoredSite[],
+  constraints: PlanningConstraints,
+): InterventionPlanResult {
+  const input = validateInputs(sites, constraints);
+  const { budget, capacity, valid, warnings, metadata } = input;
   let choice = emptyChoice();
   if (valid.length && budget > 0 && capacity > 0) {
     if (valid.length <= 20) {
@@ -289,37 +340,59 @@ export function createInterventionPlan(
     }
   }
   const selectedSites = choice.indices.map((i) => valid[i]!).sort(byId);
-  const totalCost = selectedSites.reduce((sum, s) => sum + s.estimatedCost, 0);
-  const totalHours = selectedSites.reduce((sum, s) => sum + s.estimatedHours, 0);
-  // Re-summing in canonical ID order can differ from DP's accumulation by an
-  // ulp. Tolerance applies only to this post-check, never to search feasibility.
-  const costTolerance = 1e-9 * Math.max(1, budget);
-  const hourTolerance = 1e-9 * Math.max(1, capacity);
-  if (totalCost - budget > costTolerance || totalHours - capacity > hourTolerance)
-    throw new Error("Optimizer selected an infeasible plan against real budget or capacity.");
-  const candidateRiskScore = valid.reduce((sum, s) => sum + s.riskScore, 0);
-  const riskScoreCovered = selectedSites.reduce((sum, s) => sum + s.riskScore, 0);
-  const coveragePercentage =
-    candidateRiskScore === 0 ? 0 : (riskScoreCovered / candidateRiskScore) * 100;
-  const numericOutputs = [
-    totalCost,
-    budget - totalCost,
-    totalHours,
-    candidateRiskScore,
-    riskScoreCovered,
-    coveragePercentage,
-  ];
-  if (numericOutputs.some((v) => !Number.isFinite(v) || !Number.isFinite(round(v))))
-    throw new Error("Plan totals exceed the finite numeric range.");
+  const plan = summarizePlan(input, selectedSites);
+  selectedSites.sort((a, b) => b.riskScore - a.riskScore || byId(a, b));
+  return plan;
+}
+
+/** Selects feasible sites in input order and returns them in selection order. */
+export function createFirstComeBaseline(
+  sites: ScoredSite[],
+  constraints: PlanningConstraints,
+): InterventionPlanResult {
+  const input = validateInputs(sites, constraints);
+  const { budget, capacity, valid, metadata } = input;
+  metadata.algorithm = "first-come";
+  metadata.globallyOptimal = false;
+  const selectedSites: ScoredSite[] = [];
+  if (budget > 0 && capacity > 0) {
+    const eligible = new Set(valid);
+    let cost = 0;
+    let hours = 0;
+    for (const site of sites) {
+      // Delete on the first encounter, including when later duplicates share the same object.
+      if (!eligible.delete(site)) continue;
+      const nextCost = cost + site.estimatedCost;
+      const nextHours = hours + site.estimatedHours;
+      if (nextCost <= budget && nextHours <= capacity) {
+        selectedSites.push(site);
+        cost = nextCost;
+        hours = nextHours;
+      }
+    }
+  }
+  return summarizePlan(input, selectedSites);
+}
+
+export function comparePlans(sites: ScoredSite[], constraints: PlanningConstraints): PlanComparison {
+  const optimized = createInterventionPlan(sites, constraints);
+  const firstCome = createFirstComeBaseline(sites, constraints);
+  const optimizedIds = new Set(optimized.selectedSites.map((site) => site.id));
+  const firstComeIds = new Set(firstCome.selectedSites.map((site) => site.id));
+  const delta = (a: number, b: number) => Number((a - b).toFixed(2));
   return {
-    selectedSites: selectedSites.sort((a, b) => b.riskScore - a.riskScore || byId(a, b)),
-    totalCost: round(totalCost),
-    budgetRemaining: round(budget - totalCost),
-    totalHours: round(totalHours),
-    riskScoreCovered: round(riskScoreCovered),
-    candidateRiskScore: round(candidateRiskScore),
-    coveragePercentage: round(coveragePercentage),
-    warnings,
-    metadata,
+    optimized,
+    firstCome,
+    difference: {
+      riskScoreCoveredGain: delta(optimized.riskScoreCovered, firstCome.riskScoreCovered),
+      coveragePointsGain: delta(optimized.coveragePercentage, firstCome.coveragePercentage),
+      additionalSitesSelected: optimizedIds.size - firstComeIds.size,
+      costDifference: delta(optimized.totalCost, firstCome.totalCost),
+      hoursDifference: delta(optimized.totalHours, firstCome.totalHours),
+      onlyInOptimized: [...optimizedIds].filter((id) => !firstComeIds.has(id)).sort(compareIds),
+      onlyInFirstCome: [...firstComeIds].filter((id) => !optimizedIds.has(id)).sort(compareIds),
+      inBoth: [...optimizedIds].filter((id) => firstComeIds.has(id)).sort(compareIds),
+    },
+    disclaimers: [COVERAGE_DISCLAIMER, COMPARISON_DISCLAIMER],
   };
 }
