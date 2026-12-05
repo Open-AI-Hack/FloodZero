@@ -122,7 +122,7 @@ scoreSite(site: CandidateSite, rainfallScenario: RainfallScenario): ScoredSite
 createInterventionPlan(sites: ScoredSite[], constraints: PlanningConstraints): InterventionPlanResult
 ```
 
-`CandidateSite`, `ScoredSite`, and `RainfallScenario` live in `types/floodzero.ts`. `PlanningConstraints` and `InterventionPlan` currently live in `lib/optimization/types.ts`, with a TODO for Jason to move them into `types/floodzero.ts`; this branch has not yet been rebased on main. `InterventionPlanResult`, `OptimizationMetadata`, and `COVERAGE_DISCLAIMER` are also re-exported from `lib/optimization/index.ts`.
+`CandidateSite`, `ScoredSite`, and `RainfallScenario` live in `types/floodzero.ts`. `PlanningConstraints` and `InterventionPlan` also live in `types/floodzero.ts` and are re-exported from `lib/optimization/types.ts`. `InterventionPlanResult`, `OptimizationMetadata`, and `COVERAGE_DISCLAIMER` are also re-exported from `lib/optimization/index.ts`.
 
 The following deterministic demo data and call were actually run and can be reused in the application:
 

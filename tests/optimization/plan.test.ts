@@ -75,7 +75,7 @@ describe("createInterventionPlan", () => {
     const limits = { ...constraints, budget: 3, hoursPerCrew: 3 };
     const plan = createInterventionPlan(sites, limits);
     expect(ids(plan)).toEqual(["10", "9", "B"]);
-    expect(plan.metadata.algorithm).toBe(useDP ? "dynamic-programming" : "exhaustive");
+    expect(plan.metadata?.algorithm).toBe(useDP ? "dynamic-programming" : "exhaustive");
     expect(createInterventionPlan([...sites].reverse(), limits)).toEqual(plan);
     const all = createInterventionPlan([...sites, site("B", 5, 5, 1)], {
       ...constraints,
@@ -102,7 +102,7 @@ describe("createInterventionPlan", () => {
     expect(budget).toBe(21);
     expect(capacity).toBe(5.25);
     const plan = createInterventionPlan(sites, { ...constraints, budget, hoursPerCrew: capacity });
-    expect(plan.metadata.algorithm).toBe("dynamic-programming");
+    expect(plan.metadata?.algorithm).toBe("dynamic-programming");
     expect(plan.selectedSites).toHaveLength(21);
     expect(plan.totalCost).toBe(budget);
     expect(plan.totalHours).toBe(capacity);
@@ -129,7 +129,7 @@ describe("createInterventionPlan", () => {
         candidateCount: 3,
       },
     });
-    expect(plan.metadata.disclaimers).toContain(COVERAGE_DISCLAIMER);
+    expect(plan.metadata?.disclaimers).toContain(COVERAGE_DISCLAIMER);
   });
 
   it.each([
@@ -140,8 +140,8 @@ describe("createInterventionPlan", () => {
     const plan = createInterventionPlan(sites, limits);
     expect(ids(plan)).toEqual([]);
     expect(plan.coveragePercentage).toBe(0);
-    expect(plan.metadata.algorithm).toBe("empty");
-    expect(plan.metadata.disclaimers).toContain(COVERAGE_DISCLAIMER);
+    expect(plan.metadata?.algorithm).toBe("empty");
+    expect(plan.metadata?.disclaimers).toContain(COVERAGE_DISCLAIMER);
     if (sites.length) expect(plan.warnings.join(" ")).toMatch(/Zero/);
   });
 
@@ -152,7 +152,7 @@ describe("createInterventionPlan", () => {
     );
     expect(ids(plan)).toEqual(["a"]);
     expect(plan.candidateRiskScore).toBe(120);
-    expect(plan.metadata.candidateCount).toBe(3);
+    expect(plan.metadata?.candidateCount).toBe(3);
     expect(plan.warnings).toHaveLength(2);
     expect(plan.warnings.join(" ")).toContain("2 sites individually exceed");
   });
@@ -169,7 +169,7 @@ describe("createInterventionPlan", () => {
     );
     expect(ids(plan)).toEqual(["valid"]);
     expect(plan.candidateRiskScore).toBe(50);
-    expect(plan.metadata.excludedSiteIds).toEqual(["cost", "hours", "risk"]);
+    expect(plan.metadata?.excludedSiteIds).toEqual(["cost", "hours", "risk"]);
     expect(plan.warnings).toHaveLength(3);
     expect(JSON.parse(JSON.stringify(plan))).toEqual(plan);
   });
@@ -194,7 +194,7 @@ describe("createInterventionPlan", () => {
       availableCrews: 0.5,
     });
     expect(ids(plan)).toEqual(["a", "free"]);
-    expect(plan.metadata.capacityHours).toBe(5);
+    expect(plan.metadata?.capacityHours).toBe(5);
     expect(plan.warnings.join(" ")).toMatch(/not an integer/);
     expect(plan.warnings.join(" ")).toMatch(/suspicious zero/);
   });
@@ -248,9 +248,9 @@ describe("createInterventionPlan", () => {
   it("uses conservative CEIL discretization and discloses its limited guarantee", () => {
     const sites = Array.from({ length: 21 }, (_, i) => site(`s${i}`, 0.6, 0.15));
     const plan = createInterventionPlan(sites, { ...constraints, budget: 2, hoursPerCrew: 0.4 });
-    expect(plan.metadata.algorithm).toBe("dynamic-programming");
-    expect(plan.metadata.globallyOptimal).toBe(false);
-    expect(plan.metadata.disclaimers.join(" ")).toContain("discretized problem");
+    expect(plan.metadata?.algorithm).toBe("dynamic-programming");
+    expect(plan.metadata?.globallyOptimal).toBe(false);
+    expect(plan.metadata?.disclaimers.join(" ")).toContain("discretized problem");
     expect(plan.selectedSites).toHaveLength(1);
     expect(plan.totalCost).toBeLessThanOrEqual(2);
     expect(plan.totalHours).toBeLessThanOrEqual(0.4);
@@ -264,7 +264,7 @@ describe("createInterventionPlan", () => {
       ...Array.from({ length: 18 }, (_, i) => site(`padding-${i}`, 100, 100, 0)),
     ];
     const plan = createInterventionPlan(padded, constraints);
-    expect(plan.metadata.algorithm).toBe("dynamic-programming");
+    expect(plan.metadata?.algorithm).toBe("dynamic-programming");
     expect(ids(plan)).toEqual(["b", "a"]);
   });
 
@@ -291,7 +291,7 @@ describe("createInterventionPlan", () => {
       budget: 100_000,
       hoursPerCrew: 100_000,
     });
-    const { costUnit, hourUnit } = plan.metadata;
+    const { costUnit, hourUnit } = plan.metadata ?? { costUnit: Number.NaN, hourUnit: Number.NaN };
     expect(
       21 * (Math.floor(100_000 / costUnit) + 1) * (Math.floor(100_000 / hourUnit) + 1),
     ).toBeLessThanOrEqual(60_000_000);
@@ -336,8 +336,8 @@ describe("createInterventionPlan", () => {
     expect(plan.totalCost).toBeLessThanOrEqual(25000);
     expect(plan.totalHours).toBeLessThanOrEqual(24);
     expect(plan.selectedSites.length).toBeGreaterThan(0);
-    expect(plan.metadata.algorithm).toBe("dynamic-programming");
-    expect(plan.metadata.disclaimers).toContain(COVERAGE_DISCLAIMER);
+    expect(plan.metadata?.algorithm).toBe("dynamic-programming");
+    expect(plan.metadata?.disclaimers).toContain(COVERAGE_DISCLAIMER);
     expect(JSON.parse(JSON.stringify(plan))).toEqual(plan);
   });
 });

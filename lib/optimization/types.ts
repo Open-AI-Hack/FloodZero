@@ -16,6 +16,11 @@ export interface OptimizationMetadata {
   disclaimers: string[];
 }
 
+/**
+ * createInterventionPlan always returns metadata at runtime. It is optional in the
+ * type so the result stays assignable from the shared InterventionPlan contract
+ * (e.g. mocks in tests/ai) — read it with `plan.metadata?.…`.
+ */
 export interface InterventionPlanResult extends InterventionPlan {
-  metadata: OptimizationMetadata;
+  metadata?: OptimizationMetadata;
 }
