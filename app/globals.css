@@ -121,7 +121,8 @@ body {
   font: inherit;
 }
 
-.controls button {
+.controls button,
+.assistant-feature button {
   border-color: var(--river);
   background: var(--river);
   color: white;
@@ -129,12 +130,14 @@ body {
   cursor: pointer;
 }
 
-.controls :focus-visible {
+.controls :focus-visible,
+.assistant-feature :focus-visible {
   outline: 3px solid #3581a3;
   outline-offset: 2px;
 }
 
-.controls [role="alert"] {
+.controls [role="alert"],
+.assistant-feature [role="alert"] {
   margin: 0;
   color: #922e27;
 }
@@ -281,6 +284,47 @@ body {
   margin: .65rem 0 0;
   color: var(--muted);
   font-size: .85rem;
+}
+
+.assistant-feature + .assistant-feature {
+  margin-top: 1rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+
+.assistant-feature :is(h3, h4, label) {
+  font-weight: 700;
+}
+
+.assistant-feature p {
+  margin: .5rem 0;
+}
+
+.assistant-feature ul {
+  margin: .3rem 0 .75rem;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.assistant-feature form {
+  margin-top: .5rem;
+}
+
+.assistant-feature input {
+  display: block;
+  max-width: 100%;
+}
+
+.assistant-feature button {
+  min-height: 2.75rem;
+  margin-top: .5rem;
+  border-radius: .4rem;
+  padding: .4rem .75rem;
+}
+
+.assistant-feature button:disabled {
+  opacity: .65;
+  cursor: wait;
 }
 
 @media (max-width: 760px) {

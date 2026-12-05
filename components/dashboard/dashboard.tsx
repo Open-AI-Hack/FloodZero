@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { AiPanel } from "./ai-panel";
 import { calculatePlan } from "./calculate-plan";
 import { demoConstraints, parseConstraints, rainfallLabels } from "./constraints";
 import { PlanMetrics, PlanResults } from "./plan-results";
 import { RiskMap } from "./risk-map";
 import { sampleCandidates } from "./sample-candidates";
 
-export function Dashboard() {
+export function Dashboard({ aiConfigured }: { aiConfigured: boolean }) {
   const [constraints, setConstraints] = useState(demoConstraints);
   const [error, setError] = useState("");
   const { plan, scoredSites } = useMemo(() => calculatePlan(sampleCandidates, constraints), [constraints]);
@@ -74,6 +75,7 @@ export function Dashboard() {
             <PlanMetrics plan={plan} constraints={constraints} />
             <RiskMap sites={scoredSites} selectedSites={plan.selectedSites} />
             <PlanResults plan={plan} />
+            <AiPanel configured={aiConfigured} constraints={constraints} sites={sampleCandidates} />
           </div>
         </div>
       </div>
