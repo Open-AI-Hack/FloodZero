@@ -7,6 +7,15 @@ const signedDollars = new Intl.NumberFormat("en-US", { style: "currency", curren
 
 export function PlanComparisonPanel({ comparison }: { comparison: PlanComparison }) {
   const { optimized, firstCome, difference, disclaimers } = comparison;
+  const { metadata } = optimized;
+  const siteNames = new Map(
+    [...optimized.selectedSites, ...firstCome.selectedSites].map((site) => [site.id, site.name]),
+  );
+  const groups = [
+    { label: "Selected by both", ids: difference.inBoth },
+    { label: "Optimized only", ids: difference.onlyInOptimized },
+    { label: "First-come only", ids: difference.onlyInFirstCome },
+  ];
   const metrics = [
     [
       "Heuristic risk-score coverage",
@@ -44,6 +53,28 @@ export function PlanComparisonPanel({ comparison }: { comparison: PlanComparison
           ))}
         </tbody>
       </table>
+      {metadata && metadata.algorithm !== "empty" && (
+        <p className="comparison-note">
+          {metadata.globallyOptimal
+            ? "The optimized plan has the highest heuristic score under these constraints."
+            : "The optimizer used an approximation. A higher-scoring feasible plan may exist."}
+        </p>
+      )}
+      <details className="comparison-sites">
+        <summary>Compare selected sites</summary>
+        <div className="comparison-groups">
+          {groups.map(({ label, ids }) => (
+            <div key={label}>
+              <h3>{label}</h3>
+              {ids.length > 0 ? (
+                <ul>{ids.map((id) => <li key={id}>{siteNames.get(id) ?? id}</li>)}</ul>
+              ) : (
+                <p className="muted">None</p>
+              )}
+            </div>
+          ))}
+        </div>
+      </details>
       <ul className="data-warnings" aria-label="Comparison limitations">
         {disclaimers.map((disclaimer) => <li key={disclaimer}>{disclaimer}</li>)}
       </ul>

@@ -198,9 +198,41 @@ body {
   text-align: left;
 }
 
+.comparison-note {
+  margin-block: .75rem;
+  font-size: .9rem;
+}
+
+.comparison-sites {
+  margin-block: .75rem;
+}
+
+.comparison-sites summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.comparison-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  margin-top: .65rem;
+  font-size: .875rem;
+}
+
+.comparison-groups h3 {
+  font-weight: 700;
+}
+
+.comparison-groups ul {
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
 @media (max-width: 480px) {
   .comparison table { font-size: .8rem; }
   .comparison :is(th, td) { padding-inline: .2rem; }
+  .comparison-groups { grid-template-columns: 1fr; }
 }
 
 .metrics {

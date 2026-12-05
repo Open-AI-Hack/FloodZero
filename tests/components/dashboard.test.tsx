@@ -92,4 +92,27 @@ describe("plan comparison", () => {
     expect(html).toContain("percentage points");
     expect(html).toContain("does not estimate real-world flood reduction");
   });
+
+  it("shows the names of shared and exclusive sites and the optimizer guarantee", () => {
+    const shared = { ...site, id: "shared", name: "Shared basin", estimatedCost: 50 };
+    const comparison = calculatePlan([lower, higher, shared], { ...constraints, budget: 650 });
+    const html = renderToStaticMarkup(<PlanComparisonPanel comparison={comparison} />);
+
+    expect(html).toContain("Selected by both</h3><ul><li>Shared basin");
+    expect(html).toContain("Optimized only</h3><ul><li>Higher priority basin");
+    expect(html).toContain("First-come only</h3><ul><li>Lower priority basin");
+    expect(html).toContain("highest heuristic score");
+  });
+
+  it("discloses when the optimizer used an approximation", () => {
+    const comparison = calculatePlan([lower, higher], constraints);
+    const metadata = comparison.optimized.metadata!;
+    const html = renderToStaticMarkup(<PlanComparisonPanel comparison={{
+      ...comparison,
+      optimized: { ...comparison.optimized, metadata: { ...metadata, algorithm: "dynamic-programming", globallyOptimal: false } },
+    }} />);
+
+    expect(html).toContain("A higher-scoring feasible plan may exist");
+    expect(html).not.toContain("highest heuristic score");
+  });
 });
