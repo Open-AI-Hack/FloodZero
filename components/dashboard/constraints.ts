@@ -20,10 +20,10 @@ export function parseConstraints(form: FormData): PlanningConstraints | undefine
   const rainfallScenario = form.get("rainfallScenario");
 
   if (
-    budget === undefined || budget < 0 ||
+    budget === undefined || budget < 0 || budget > Number.MAX_SAFE_INTEGER ||
     availableCrews === undefined || availableCrews < 0 || !Number.isSafeInteger(availableCrews) ||
-    hoursPerCrew === undefined || hoursPerCrew < 0 ||
-    !Number.isFinite(availableCrews * hoursPerCrew) ||
+    hoursPerCrew === undefined || hoursPerCrew < 0 || hoursPerCrew > Number.MAX_SAFE_INTEGER ||
+    availableCrews * hoursPerCrew > Number.MAX_SAFE_INTEGER ||
     (rainfallScenario !== "moderate" && rainfallScenario !== "heavy" && rainfallScenario !== "extreme")
   ) {
     return undefined;

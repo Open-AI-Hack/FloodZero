@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { calculatePlan } from "@/components/dashboard/calculate-plan";
 import { demoConstraints, parseConstraints } from "@/components/dashboard/constraints";
 import { PlanMetrics, PlanResults } from "@/components/dashboard/plan-results";
-import { getPreviewPlan } from "@/components/dashboard/preview-plan";
+import { sampleCandidates } from "@/components/dashboard/sample-candidates";
 
 function formWith(changes: Record<string, string> = {}) {
   const entries = { budget: "25000", availableCrews: "3", hoursPerCrew: "8", rainfallScenario: "extreme", ...changes };
@@ -30,33 +31,43 @@ describe("planning controls", () => {
     });
   });
 
-  it.each([
-    { budget: "10000" },
-    { rainfallScenario: "heavy" },
-  ] as Record<string, string>[])("does not reuse the example after inputs change %o", (changes) => {
-    const constraints = parseConstraints(formWith(changes));
-    expect(constraints).toBeDefined();
-    expect(getPreviewPlan(constraints!)).toBeUndefined();
+  it("recalculates the selected sites within an edited budget", () => {
+    const constraints = parseConstraints(formWith({ budget: "10000" }))!;
+    const { plan } = calculatePlan(sampleCandidates, constraints);
+    expect(plan.totalCost).toBeLessThanOrEqual(10000);
+    expect(plan.selectedSites).not.toEqual(calculatePlan(sampleCandidates, demoConstraints).plan.selectedSites);
+  });
+
+  it("rescores candidates when rainfall changes", () => {
+    const constraints = parseConstraints(formWith({ rainfallScenario: "heavy" }))!;
+    const { scoredSites } = calculatePlan(sampleCandidates, constraints);
+    expect(scoredSites[0].riskScore).toBeLessThan(calculatePlan(sampleCandidates, demoConstraints).scoredSites[0].riskScore);
+  });
+
+  it("leaves the plan empty when crews are unavailable", () => {
+    const constraints = parseConstraints(formWith({ availableCrews: "0" }))!;
+    expect(calculatePlan(sampleCandidates, constraints).plan.selectedSites).toEqual([]);
   });
 });
 
 describe("plan results", () => {
   it("renders coverage, cost, and current capacity", () => {
-    const html = renderToStaticMarkup(<PlanMetrics plan={getPreviewPlan(demoConstraints)} constraints={demoConstraints} />);
-    expect(html).toContain("47.5%");
-    expect(html).toContain("$15,700");
+    const { plan } = calculatePlan(sampleCandidates, demoConstraints);
+    const html = renderToStaticMarkup(<PlanMetrics plan={plan} constraints={demoConstraints} />);
+    expect(html).toContain(`${plan.coveragePercentage}%`);
+    expect(html).toContain("$18,500");
     expect(html).toContain(">24<");
   });
 
   it("orders selected sites by risk and includes the score contributions", () => {
-    const plan = getPreviewPlan(demoConstraints)!;
+    const { plan } = calculatePlan(sampleCandidates, demoConstraints);
     const html = renderToStaticMarkup(<PlanResults plan={{ ...plan, selectedSites: [...plan.selectedSites].reverse() }} />);
     expect(html.indexOf("9th Street at 2nd Avenue")).toBeLessThan(html.indexOf("Carroll Street at Nevins Street"));
     expect(html).toContain("Flood history 35");
   });
 
   it("shows a clear message for a plan with zero selected sites", () => {
-    const plan = getPreviewPlan(demoConstraints)!;
-    expect(renderToStaticMarkup(<PlanResults plan={{ ...plan, selectedSites: [] }} />)).toContain("No sites were selected");
+    const { plan } = calculatePlan([], demoConstraints);
+    expect(renderToStaticMarkup(<PlanResults plan={plan} />)).toContain("No sites were selected");
   });
 });

@@ -1,20 +1,21 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { calculatePlan } from "./calculate-plan";
 import { demoConstraints, parseConstraints, rainfallLabels } from "./constraints";
 import { PlanMetrics, PlanResults } from "./plan-results";
-import { getPreviewPlan } from "./preview-plan";
+import { sampleCandidates } from "./sample-candidates";
 
 export function Dashboard() {
   const [constraints, setConstraints] = useState(demoConstraints);
   const [error, setError] = useState("");
-  const plan = getPreviewPlan(constraints);
+  const { plan } = useMemo(() => calculatePlan(sampleCandidates, constraints), [constraints]);
 
   function updatePlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const inputs = parseConstraints(new FormData(event.currentTarget));
     if (!inputs) {
-      setError("Enter a nonnegative budget and shift length, and a whole number of crews.");
+      setError("Enter a nonnegative budget and shift length, and a whole number of crews. Budget and crew hours must be within the supported range.");
       return;
     }
     setError("");
@@ -29,7 +30,7 @@ export function Dashboard() {
             <h1>FloodZero AI</h1>
             <p>Urban resilience command center</p>
           </div>
-          <span className="source">Sample preview</span>
+          <span className="source">Sample data</span>
         </div>
       </header>
 
@@ -67,9 +68,7 @@ export function Dashboard() {
 
           <div className="results">
             <p className="plan-status" role="status">
-              {plan
-                ? "Showing the example plan for extreme rainfall, $25,000, and three 8-hour crews."
-                : `${rainfallLabels[constraints.rainfallScenario]} rainfall. An updated plan requires the planning engine.`}
+              {rainfallLabels[constraints.rainfallScenario]} rainfall · {sampleCandidates.length} sample sites evaluated · {plan.selectedSites.length} selected
             </p>
             <PlanMetrics plan={plan} constraints={constraints} />
             <section className="panel" aria-labelledby="map-heading">

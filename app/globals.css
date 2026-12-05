@@ -160,11 +160,11 @@ body {
   padding: .65rem .75rem;
 }
 
-.metrics dt, .muted, .score-detail, .unavailable {
+.metrics dt, .muted, .score-detail {
   color: var(--muted);
 }
 
-.metrics dt, .score-detail, .unavailable {
+.metrics dt, .score-detail {
   font-size: .85rem;
 }
 
