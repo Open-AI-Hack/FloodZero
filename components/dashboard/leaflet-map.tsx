@@ -18,7 +18,7 @@ export default function LeafletSiteMap({ sites, selectedIds }: { sites: ScoredSi
   useEffect(() => {
     if (!container.current) return;
 
-    const view = createMap(container.current, { scrollWheelZoom: false });
+    const view = createMap(container.current, { scrollWheelZoom: false, trackResize: false });
     const tiles = tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19,
@@ -49,15 +49,23 @@ export default function LeafletSiteMap({ sites, selectedIds }: { sites: ScoredSi
   }, []);
 
   useEffect(() => {
-    if (!map.current || !markers.current) return;
+    if (!map.current || !markers.current || !container.current) return;
     const view = map.current;
     const layer = markers.current;
+    const element = container.current;
     const locations = sites.map(({ latitude, longitude }): [number, number] => [latitude, longitude]);
     const locationKey = JSON.stringify(locations);
-    if (locationKey !== fittedLocations.current) {
+    function resizeVisibleMap() {
+      // Leaflet needs a measurable container to fit the bounds and place tiles.
+      if (!element.clientWidth || !element.clientHeight) return;
+      view.invalidateSize({ debounceMoveend: true });
+      if (locationKey === fittedLocations.current) return;
       view.fitBounds(locations, { padding: [32, 32], maxZoom: 16 });
       fittedLocations.current = locationKey;
     }
+    resizeVisibleMap();
+    const observer = new ResizeObserver(resizeVisibleMap);
+    observer.observe(element);
 
     layer.clearLayers();
     sites.forEach((site, index) => {
@@ -75,6 +83,8 @@ export default function LeafletSiteMap({ sites, selectedIds }: { sites: ScoredSi
       pin.getElement()?.setAttribute("aria-label", label);
       pin.bindPopup(() => sitePopup(site, selected), { maxWidth: 240 });
     });
+
+    return () => observer.disconnect();
   }, [sites, selectedIds]);
 
   return (

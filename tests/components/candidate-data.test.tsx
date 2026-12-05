@@ -36,12 +36,16 @@ describe("candidate endpoint integration", () => {
     expect(html).toContain("Data source note.");
     expect(html).toContain("Risk map");
     expect(html).toContain("Intervention plan");
+    expect(html).toContain("Plan comparison");
+    expect(html).toContain("Plan assistant");
   });
 
   it("shows an empty map and plan for an empty candidate response", () => {
     const html = renderResults({ status: "ready", data: payload("sample", []) });
     expect(html).toContain("No candidate sites to show.");
     expect(html).toContain("No sites were selected");
+    expect(html).not.toContain("Plan comparison");
+    expect(html).not.toContain("Plan assistant");
   });
 
   it("shows a retry action after an unsuccessful response", async () => {
