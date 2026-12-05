@@ -122,8 +122,9 @@ async function fetchSocrataRows(query: SocrataQuery, signal: AbortSignal): Promi
 
   const rows: RecordData[] = [];
   const rowIds = new Set<string>();
-  // A fixed page size and the count expose truncation, including a short first page.
-  for (let offset = 0; offset <= total; offset += PAGE_SIZE) {
+  // Always validate the prefetched first page, even when the count is zero.
+  let offset = 0;
+  do {
     const page = offset === 0 ? firstPage : await fetchPage(offset);
     if (!Array.isArray(page) || page.length !== Math.min(PAGE_SIZE, total - offset)) {
       throw new SourceError(query.source, "incomplete or malformed inventory page");
@@ -135,7 +136,8 @@ async function fetchSocrataRows(query: SocrataQuery, signal: AbortSignal): Promi
       rowIds.add(row.row_id);
       rows.push(row);
     }
-  }
+    offset += PAGE_SIZE;
+  } while (offset < total);
   return rows;
 }
 

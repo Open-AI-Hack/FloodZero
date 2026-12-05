@@ -225,6 +225,33 @@ describe(PATH, () => {
     expect(sites.every((site) => site.floodFrequency === 0 && site.vulnerabilityScore === 0)).toBe(true);
   });
 
+  it("stays live after receiving exactly one full page of basins", async () => {
+    const basins = Array.from({ length: 1_000 }, (_, i) => basin(
+      i, 40.666 + Math.floor(i / 50) * 0.0008, -74.002 + (i % 50) * 0.0003,
+    ));
+    const fetchMock = mockUpstreams({
+      basins,
+      override: (url) => url.pathname === CATCH && url.searchParams.get("$offset") === "1000"
+        ? new Response(null, { status: 503 })
+        : undefined,
+    });
+    expect((await request()).metadata).toMatchObject({ mode: "live", siteCount: 30 });
+    const offsets = fetchMock.mock.calls
+      .filter(([url]) => url.pathname === CATCH && url.searchParams.has("$offset"))
+      .map(([url]) => url.searchParams.get("$offset"));
+    expect(offsets).toEqual(["0"]);
+  });
+
+  it("rejects a nonempty first page when the reported complaint count is zero", async () => {
+    mockUpstreams({
+      complaints: [report(1, STREET, inventory(1)[0])],
+      override: (url) => url.pathname === COMPLAINTS && url.searchParams.get("$select")?.startsWith("count(")
+        ? Response.json([{ total: "0" }])
+        : undefined,
+    });
+    expectSample(await request(), "NYC 311: incomplete or malformed inventory page");
+  });
+
   it("falls back at 19 basins", async () => {
     mockUpstreams({ basins: inventory(19) });
     expectSample(await request(), "NYC DEP catch basins: found 19 usable sites");
