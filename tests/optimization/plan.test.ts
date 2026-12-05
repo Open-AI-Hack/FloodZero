@@ -316,7 +316,12 @@ describe("createInterventionPlan", () => {
     expect(JSON.parse(JSON.stringify(plan))).toEqual(plan);
   });
 
-  it("plans the 30-site extreme-rainfall demo in under 500ms", () => {
+  // Wall-clock timing varies widely across machines and CI load (~75 ms locally,
+  // 748 ms reported on a teammate's machine), so this is only a coarse guard
+  // against pathological slowdowns, not a benchmark.
+  const DEMO_TIME_BUDGET_MS = 5000;
+
+  it("plans the 30-site extreme-rainfall demo without a pathological slowdown", { timeout: 20_000 }, () => {
     const sites = Array.from({ length: 30 }, (_, i) =>
       scoreSite(
         {
@@ -332,7 +337,7 @@ describe("createInterventionPlan", () => {
     const start = performance.now();
     const plan = createInterventionPlan(sites, limits);
     const elapsed = performance.now() - start;
-    expect(elapsed).toBeLessThan(500);
+    expect(elapsed).toBeLessThan(DEMO_TIME_BUDGET_MS);
     expect(plan.totalCost).toBeLessThanOrEqual(25000);
     expect(plan.totalHours).toBeLessThanOrEqual(24);
     expect(plan.selectedSites.length).toBeGreaterThan(0);
