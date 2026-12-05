@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { calculatePlan } from "@/components/dashboard/calculate-plan";
 import { demoConstraints, parseConstraints } from "@/components/dashboard/constraints";
+import { PlanComparisonPanel } from "@/components/dashboard/plan-comparison";
 import { PlanMetrics, PlanResults } from "@/components/dashboard/plan-results";
 import sampleCandidates from "@/public/sample-data/candidate-sites.json";
 
@@ -33,9 +34,9 @@ describe("planning controls", () => {
 
   it("recalculates the selected sites within an edited budget", () => {
     const constraints = parseConstraints(formWith({ budget: "10000" }))!;
-    const { plan } = calculatePlan(sampleCandidates, constraints);
+    const { optimized: plan } = calculatePlan(sampleCandidates, constraints);
     expect(plan.totalCost).toBeLessThanOrEqual(10000);
-    expect(plan.selectedSites).not.toEqual(calculatePlan(sampleCandidates, demoConstraints).plan.selectedSites);
+    expect(plan.selectedSites).not.toEqual(calculatePlan(sampleCandidates, demoConstraints).optimized.selectedSites);
   });
 
   it("rescores candidates when rainfall changes", () => {
@@ -46,13 +47,13 @@ describe("planning controls", () => {
 
   it("leaves the plan empty when crews are unavailable", () => {
     const constraints = parseConstraints(formWith({ availableCrews: "0" }))!;
-    expect(calculatePlan(sampleCandidates, constraints).plan.selectedSites).toEqual([]);
+    expect(calculatePlan(sampleCandidates, constraints).optimized.selectedSites).toEqual([]);
   });
 });
 
 describe("plan results", () => {
   it("renders coverage, cost, and current capacity", () => {
-    const { plan } = calculatePlan(sampleCandidates, demoConstraints);
+    const { optimized: plan } = calculatePlan(sampleCandidates, demoConstraints);
     const html = renderToStaticMarkup(<PlanMetrics plan={plan} constraints={demoConstraints} />);
     expect(html).toContain(`${plan.coveragePercentage}%`);
     expect(html).toContain(plan.totalCost.toLocaleString("en-US", { style: "currency", currency: "USD" }));
@@ -60,7 +61,7 @@ describe("plan results", () => {
   });
 
   it("orders selected sites by risk and includes the score contributions", () => {
-    const { plan } = calculatePlan(sampleCandidates, demoConstraints);
+    const { optimized: plan } = calculatePlan(sampleCandidates, demoConstraints);
     const html = renderToStaticMarkup(<PlanResults plan={{ ...plan, selectedSites: [...plan.selectedSites].reverse() }} />);
     const [first, second] = plan.selectedSites;
     expect(html).toContain(first.name);
@@ -70,7 +71,25 @@ describe("plan results", () => {
   });
 
   it("shows a clear message for a plan with zero selected sites", () => {
-    const { plan } = calculatePlan([], demoConstraints);
+    const { optimized: plan } = calculatePlan([], demoConstraints);
     expect(renderToStaticMarkup(<PlanResults plan={plan} />)).toContain("No sites were selected");
+  });
+});
+
+describe("plan comparison", () => {
+  const site = { ...sampleCandidates[0], estimatedHours: 2, obstructionScore: 0, vulnerabilityScore: 0 };
+  const lower = { ...site, id: "lower", name: "Lower priority basin", floodFrequency: 0, estimatedCost: 600 };
+  const higher = { ...site, id: "higher", name: "Higher priority basin", floodFrequency: 100, estimatedCost: 500 };
+  const constraints = { ...demoConstraints, budget: 600 };
+
+  it("preserves input ordering for first-come and shows signed heuristic differences", () => {
+    const comparison = calculatePlan([lower, higher], constraints);
+    expect(comparison.firstCome.selectedSites.map(({ id }) => id)).toEqual(["lower"]);
+    expect(comparison.optimized.selectedSites.map(({ id }) => id)).toEqual(["higher"]);
+    const html = renderToStaticMarkup(<PlanComparisonPanel comparison={comparison} />);
+    expect(html).toContain("+53.84 pp");
+    expect(html).toContain("-$100.00");
+    expect(html).toContain("percentage points");
+    expect(html).toContain("does not estimate real-world flood reduction");
   });
 });

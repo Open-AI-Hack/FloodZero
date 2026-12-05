@@ -172,6 +172,37 @@ body {
   padding: .4rem .75rem;
 }
 
+.comparison table {
+  width: 100%;
+  margin-block: .65rem;
+  border-collapse: collapse;
+  font-size: .9rem;
+}
+
+.comparison caption {
+  margin-bottom: .5rem;
+  color: var(--muted);
+  text-align: left;
+  font-size: .85rem;
+}
+
+.comparison :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  padding: .5rem .35rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.comparison th:first-child {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+@media (max-width: 480px) {
+  .comparison table { font-size: .8rem; }
+  .comparison :is(th, td) { padding-inline: .2rem; }
+}
+
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -5,6 +5,7 @@ import { AiPanel } from "./ai-panel";
 import { calculatePlan } from "./calculate-plan";
 import type { CandidateState } from "./candidate-data";
 import { rainfallLabels } from "./constraints";
+import { PlanComparisonPanel } from "./plan-comparison";
 import { PlanMetrics, PlanResults } from "./plan-results";
 import { RiskMap } from "./risk-map";
 
@@ -42,7 +43,8 @@ function LoadedResults({
   aiConfigured: boolean;
 }) {
   const { sites, metadata } = data;
-  const { plan, scoredSites } = useMemo(() => calculatePlan(sites, constraints), [sites, constraints]);
+  const comparison = useMemo(() => calculatePlan(sites, constraints), [sites, constraints]);
+  const { optimized: plan, scoredSites } = comparison;
 
   return (
     <>
@@ -59,6 +61,7 @@ function LoadedResults({
       <PlanMetrics plan={plan} constraints={constraints} />
       <RiskMap sites={scoredSites} selectedSites={plan.selectedSites} />
       <PlanResults plan={plan} />
+      {sites.length > 0 && <PlanComparisonPanel comparison={comparison} />}
       {sites.length > 0 && <AiPanel configured={aiConfigured} constraints={constraints} sites={sites} />}
     </>
   );
