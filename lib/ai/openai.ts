@@ -1,9 +1,21 @@
 import { isObject, type JsonObject } from "./http";
 
-const MODEL = "gpt-4.1-mini";
+const DEFAULT_BASE_URL = "https://api.openai.com/v1";
+const DEFAULT_MODEL = "gpt-4.1-mini";
 
 export function openAIKey(): string | undefined {
   return process.env.OPENAI_API_KEY?.trim() || undefined;
+}
+
+// Any Responses-API-compatible provider works, e.g. OpenRouter:
+// OPENAI_BASE_URL=https://openrouter.ai/api/v1, OPENAI_MODEL=openai/gpt-4.1-mini
+function responsesUrl(): string {
+  const base = process.env.OPENAI_BASE_URL?.trim() || DEFAULT_BASE_URL;
+  return `${base.replace(/\/+$/, "")}/responses`;
+}
+
+function model(): string {
+  return process.env.OPENAI_MODEL?.trim() || DEFAULT_MODEL;
 }
 
 export function structuredOutput(
@@ -32,13 +44,13 @@ export async function createResponse(
   payload: JsonObject,
   signal = AbortSignal.timeout(12_000),
 ): Promise<unknown[]> {
-  const response = await fetch("https://api.openai.com/v1/responses", {
+  const response = await fetch(responsesUrl(), {
     method: "POST",
     headers: {
       authorization: `Bearer ${apiKey}`,
       "content-type": "application/json",
     },
-    body: JSON.stringify({ model: MODEL, store: false, ...payload }),
+    body: JSON.stringify({ model: model(), store: false, ...payload }),
     signal,
   });
 
