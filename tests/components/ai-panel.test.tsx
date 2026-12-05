@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AiPanel } from "@/components/dashboard/ai-panel";
 import { demoConstraints } from "@/components/dashboard/constraints";
-import { sampleCandidates } from "@/components/dashboard/sample-candidates";
+import sampleCandidates from "@/public/sample-data/candidate-sites.json";
 
 describe("dashboard plan assistant", () => {
   it("offers the basic explanation when AI is unavailable", () => {

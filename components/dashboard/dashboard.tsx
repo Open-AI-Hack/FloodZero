@@ -1,17 +1,37 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import { AiPanel } from "./ai-panel";
-import { calculatePlan } from "./calculate-plan";
+import { useEffect, useState, type FormEvent } from "react";
+import { fetchCandidates, type CandidateState } from "./candidate-data";
+import { CandidateResults } from "./candidate-results";
 import { demoConstraints, parseConstraints, rainfallLabels } from "./constraints";
-import { PlanMetrics, PlanResults } from "./plan-results";
-import { RiskMap } from "./risk-map";
-import { sampleCandidates } from "./sample-candidates";
 
 export function Dashboard({ aiConfigured }: { aiConfigured: boolean }) {
   const [constraints, setConstraints] = useState(demoConstraints);
   const [error, setError] = useState("");
-  const { plan, scoredSites } = useMemo(() => calculatePlan(sampleCandidates, constraints), [constraints]);
+  const [candidates, setCandidates] = useState<CandidateState>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const sourceLabel = candidates.status === "ready"
+    ? (candidates.data.metadata.mode === "live" ? "Live NYC data" : "Sample data")
+    : (candidates.status === "loading" ? "Loading data" : "Data unavailable");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    fetchCandidates(signal).then(
+      (data) => {
+        if (!signal.aborted) setCandidates({ status: "ready", data });
+      },
+      () => {
+        if (!signal.aborted) setCandidates({ status: "error" });
+      },
+    );
+    return () => controller.abort();
+  }, [attempt]);
+
+  function retry() {
+    setCandidates({ status: "loading" });
+    setAttempt((value) => value + 1);
+  }
 
   function updatePlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,7 +52,7 @@ export function Dashboard({ aiConfigured }: { aiConfigured: boolean }) {
             <h1>FloodZero AI</h1>
             <p>Urban resilience command center</p>
           </div>
-          <span className="source">Sample data</span>
+          <span className="source">{sourceLabel}</span>
         </div>
       </header>
 
@@ -68,15 +88,7 @@ export function Dashboard({ aiConfigured }: { aiConfigured: boolean }) {
             </form>
           </section>
 
-          <div className="results">
-            <p className="plan-status" role="status">
-              {rainfallLabels[constraints.rainfallScenario]} rainfall · {sampleCandidates.length} sample sites evaluated · {plan.selectedSites.length} selected
-            </p>
-            <PlanMetrics plan={plan} constraints={constraints} />
-            <RiskMap sites={scoredSites} selectedSites={plan.selectedSites} />
-            <PlanResults plan={plan} />
-            <AiPanel configured={aiConfigured} constraints={constraints} sites={sampleCandidates} />
-          </div>
+          <CandidateResults candidates={candidates} constraints={constraints} aiConfigured={aiConfigured} retry={retry} />
         </div>
       </div>
     </main>

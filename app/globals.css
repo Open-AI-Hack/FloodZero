@@ -122,6 +122,7 @@ body {
 }
 
 .controls button,
+.retry-button,
 .assistant-feature button {
   border-color: var(--river);
   background: var(--river);
@@ -131,12 +132,14 @@ body {
 }
 
 .controls :focus-visible,
+.retry-button:focus-visible,
 .assistant-feature :focus-visible {
   outline: 3px solid #3581a3;
   outline-offset: 2px;
 }
 
 .controls [role="alert"],
+.candidate-error [role="alert"],
 .assistant-feature [role="alert"] {
   margin: 0;
   color: #922e27;
@@ -148,6 +151,25 @@ body {
   border-radius: .45rem;
   padding: .65rem .9rem;
   background: #e2edee;
+}
+
+.plan-status p {
+  margin: 0;
+}
+
+.data-warnings {
+  margin: .5rem 0 0;
+  padding-left: 1.2rem;
+  list-style: disc;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.retry-button {
+  min-height: 2.75rem;
+  margin-top: .75rem;
+  border-radius: .4rem;
+  padding: .4rem .75rem;
 }
 
 .metrics {

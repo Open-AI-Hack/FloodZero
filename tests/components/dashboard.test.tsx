@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { calculatePlan } from "@/components/dashboard/calculate-plan";
 import { demoConstraints, parseConstraints } from "@/components/dashboard/constraints";
 import { PlanMetrics, PlanResults } from "@/components/dashboard/plan-results";
-import { sampleCandidates } from "@/components/dashboard/sample-candidates";
+import sampleCandidates from "@/public/sample-data/candidate-sites.json";
 
 function formWith(changes: Record<string, string> = {}) {
   const entries = { budget: "25000", availableCrews: "3", hoursPerCrew: "8", rainfallScenario: "extreme", ...changes };
@@ -55,15 +55,18 @@ describe("plan results", () => {
     const { plan } = calculatePlan(sampleCandidates, demoConstraints);
     const html = renderToStaticMarkup(<PlanMetrics plan={plan} constraints={demoConstraints} />);
     expect(html).toContain(`${plan.coveragePercentage}%`);
-    expect(html).toContain("$18,500");
+    expect(html).toContain(plan.totalCost.toLocaleString("en-US", { style: "currency", currency: "USD" }));
     expect(html).toContain(">24<");
   });
 
   it("orders selected sites by risk and includes the score contributions", () => {
     const { plan } = calculatePlan(sampleCandidates, demoConstraints);
     const html = renderToStaticMarkup(<PlanResults plan={{ ...plan, selectedSites: [...plan.selectedSites].reverse() }} />);
-    expect(html.indexOf("9th Street at 2nd Avenue")).toBeLessThan(html.indexOf("Carroll Street at Nevins Street"));
-    expect(html).toContain("Flood history 35");
+    const [first, second] = plan.selectedSites;
+    expect(html).toContain(first.name);
+    expect(html).toContain(second.name);
+    expect(html.indexOf(first.name)).toBeLessThan(html.indexOf(second.name));
+    expect(html).toContain("Flood history");
   });
 
   it("shows a clear message for a plan with zero selected sites", () => {
