@@ -111,7 +111,7 @@ Environment: Node v24.22.0, macOS arm64, Apple M5. Source was transpiled directl
 | 50 sites with identical costs/hours/scores (unique IDs) | $25,000 / 24h     | 57.57, 65.69, 69.84, 71.42, 61.92      | 65.69ms  | 24 sites, $24,000, 24h    |
 | 60 sites                                                | $100,000 / 24h    | 291.07, 258.05, 255.22, 259.35, 259.33 | 259.33ms | 16 sites, $33,576, 24h    |
 
-All three scenarios use DP. The 30/60-site scenarios do not satisfy the multiple-of-cost-unit condition for all sites, so globallyOptimal is false; it is true for the 50-site scenario. The 30-site unit test also asserts `<500ms`. For 50 sites, use sample below with identical=true. For 60 sites, use sample(60) and change the budget to 100000; keep other parameters unchanged.
+All three scenarios use DP. The 30/60-site scenarios do not satisfy the multiple-of-cost-unit condition for all sites, so globallyOptimal is false; it is true for the 50-site scenario. The 30-site unit test only asserts a coarse `<5000ms` guard against pathological slowdowns, because wall-clock timing varies across machines and CI load. For 50 sites, use sample below with identical=true. For 60 sites, use sample(60) and change the budget to 100000; keep other parameters unchanged.
 
 ## Integration for Dias & Akhil
 
