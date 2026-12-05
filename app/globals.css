@@ -224,6 +224,65 @@ body {
   color: #69470d;
 }
 
+.map-canvas {
+  height: clamp(17rem, 40vw, 24rem);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: #e2edee;
+  isolation: isolate;
+}
+
+.map-placeholder {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--muted);
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  margin: 0 0 .75rem;
+  padding: 0;
+  list-style: none;
+  font-size: .85rem;
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.map-pin,
+.map-canvas .map-pin {
+  display: inline-grid;
+}
+
+.map-pin {
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #18583d;
+  color: white;
+  font: 700 13px/1 Arial, sans-serif;
+  box-shadow: 0 1px 3px #142b3470;
+}
+
+.map-pin--medium { background: #815516; }
+.map-pin--high { background: #a03229; }
+.map-pin--selected { border-radius: .35rem; background: #164f80; }
+.map-pin:focus-visible { outline: 3px solid #142b34; outline-offset: 2px; }
+
+.map-status {
+  margin: .65rem 0 0;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
 @media (max-width: 760px) {
   .workspace {
     grid-template-columns: 1fr;

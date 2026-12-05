@@ -4,12 +4,13 @@ import { useMemo, useState, type FormEvent } from "react";
 import { calculatePlan } from "./calculate-plan";
 import { demoConstraints, parseConstraints, rainfallLabels } from "./constraints";
 import { PlanMetrics, PlanResults } from "./plan-results";
+import { RiskMap } from "./risk-map";
 import { sampleCandidates } from "./sample-candidates";
 
 export function Dashboard() {
   const [constraints, setConstraints] = useState(demoConstraints);
   const [error, setError] = useState("");
-  const { plan } = useMemo(() => calculatePlan(sampleCandidates, constraints), [constraints]);
+  const { plan, scoredSites } = useMemo(() => calculatePlan(sampleCandidates, constraints), [constraints]);
 
   function updatePlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,10 +72,7 @@ export function Dashboard() {
               {rainfallLabels[constraints.rainfallScenario]} rainfall · {sampleCandidates.length} sample sites evaluated · {plan.selectedSites.length} selected
             </p>
             <PlanMetrics plan={plan} constraints={constraints} />
-            <section className="panel" aria-labelledby="map-heading">
-              <h2 id="map-heading">Risk map</h2>
-              <p className="muted">The map will show candidate locations and selected interventions when candidate data is connected.</p>
-            </section>
+            <RiskMap sites={scoredSites} selectedSites={plan.selectedSites} />
             <PlanResults plan={plan} />
           </div>
         </div>
