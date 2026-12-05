@@ -400,6 +400,29 @@ body {
   max-width: 100%;
 }
 
+#drain-image::file-selector-button {
+  min-height: 2.75rem;
+  margin-inline-end: .5rem;
+  border: 1px solid #a4b8bf;
+  border-radius: .4rem;
+  padding: .4rem .75rem;
+  background: #e2edee;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+#drain-image:enabled::file-selector-button {
+  cursor: pointer;
+}
+
+#drain-image:enabled::file-selector-button:hover {
+  background: #cfe0e2;
+}
+
+#drain-image:disabled::file-selector-button {
+  opacity: .65;
+}
+
 .assistant-feature button {
   min-height: 2.75rem;
   margin-top: .5rem;
