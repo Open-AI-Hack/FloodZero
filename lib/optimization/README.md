@@ -1,10 +1,10 @@
-# FloodZero 风险评分与干预优化集成说明
+# FloodZero Risk Scoring and Intervention Optimization Integration Guide
 
-本模块计算的是 **heuristic priority（启发式规划优先级），不是 calibrated flood probability（经过校准的洪水概率）**。评分与选址完全由确定性代码产生，无网络或 AI 依赖。
+This module calculates **heuristic planning priorities, not calibrated flood probabilities**. Scores and site selections come entirely from deterministic code, with no network or AI dependencies.
 
-## 风险评分
+## Risk scoring
 
-`lib/risk/index.ts` 导出 `scoreSite`、`RISK_WEIGHTS`、`RAINFALL_SEVERITY` 和 `RISK_LEVEL_THRESHOLDS`。
+`lib/risk/index.ts` exports `scoreSite`, `RISK_WEIGHTS`, `RAINFALL_SEVERITY`, and `RISK_LEVEL_THRESHOLDS`.
 
 ```text
 R = 0.35F + 0.25D + 0.25V + 0.15W
@@ -14,117 +14,117 @@ V = vulnerabilityScore
 W = rainfallSeverity
 ```
 
-| 配置                    | 值   |
-| ----------------------- | ---- |
-| floodFrequency 权重     | 0.35 |
-| obstructionScore 权重   | 0.25 |
-| vulnerabilityScore 权重 | 0.25 |
-| rainfallSeverity 权重   | 0.15 |
-| moderate                | 35   |
-| heavy                   | 70   |
-| extreme                 | 100  |
+| Configuration             | Value |
+| ------------------------- | ----- |
+| floodFrequency weight     | 0.35  |
+| obstructionScore weight   | 0.25  |
+| vulnerabilityScore weight | 0.25  |
+| rainfallSeverity weight   | 0.15  |
+| moderate                  | 35    |
+| heavy                     | 70    |
+| extreme                   | 100   |
 
-三个站点评分输入均夹取至 `[0, 100]`；`NaN → 0`、`+Infinity → 100`、`-Infinity → 0`。返回对象包含归一化后的三个输入，其他站点字段保留。合法降雨值来自上表；未知场景抛出列有有效值的 `Error`，包括 `"severe"`、`"toString"`、`"__proto__"`，使用 `Object.hasOwn` 验证。
+All three site scoring inputs are clamped to `[0, 100]`: `NaN → 0`, `+Infinity → 100`, and `-Infinity → 0`. The returned object contains the three normalized inputs and preserves other site fields. Valid rainfall values come from the table above. Unknown scenarios, including `"severe"`, `"toString"`, and `"__proto__"`, throw an `Error` listing valid values. Validation uses `Object.hasOwn`.
 
-贡献项与总分分别通过 `Math.round(value * 100) / 100` 保留两位小数。总分由**未舍入的贡献之和**舍入，因此显示贡献之和可能与总分略有差异。
+Contributions and the total are rounded separately to two decimal places using `Math.round(value * 100) / 100`. The total is rounded from the **sum of unrounded contributions**, so displayed contributions may sum to a slightly different total.
 
-阈值作用于舍入后的总分：`low < 40`，`40 ≤ medium < 70`，`high ≥ 70`。
+Thresholds apply to the rounded total: `low < 40`, `40 ≤ medium < 70`, and `high ≥ 70`.
 
-## 优化目标与确定性
+## Optimization objective & determinism
 
-`createInterventionPlan` 最大化选中站点的整数价值之和：每个站点价值为 `Math.round(riskScore * 100)`。容量为 `availableCrews * hoursPerCrew`。
+`createInterventionPlan` maximizes the sum of selected sites' integer values. Each site's value is `Math.round(riskScore * 100)`. Capacity is `availableCrews * hoursPerCrew`.
 
-相同价值依次优先：
+Equal values are resolved in this order:
 
-1. 更低的真实总成本。
-2. 更低的真实总工时。
-3. 更小的已排序 ID 列表字典序，公共前缀相同时较短列表优先。
+1. Lower real total cost.
+2. Lower real total hours.
+3. Lexicographically smaller sorted ID list; when one list is a prefix of the other, the shorter list wins.
 
-所有 ID 比较统一使用 JavaScript UTF-16 code-unit 顺序：`a < b ? -1 : a > b ? 1 : 0`，不使用 `localeCompare`，不受 ICU/locale 影响。例如 `10 < 9 < B < _ < a < é`。入口稳定排序后去重；DP 内部反向处理同一字典序，以正确处理零资源、零分站点的列表平局。返回 `selectedSites` 按原始 `riskScore` 降序、ID 升序排序。
+All ID comparisons use JavaScript UTF-16 code-unit ordering: `a < b ? -1 : a > b ? 1 : 0`. They do not use `localeCompare` and do not depend on ICU/locale. For example, `10 < 9 < B < _ < a < é`. Input is stably sorted before deduplication. DP internally processes the same ordering in reverse to handle list ties involving zero-resource, zero-score sites correctly. Returned `selectedSites` are sorted by original `riskScore` descending, then ID ascending.
 
-输入不被修改。相同有效数据重复运行、唯一 ID 数据重排均得到相同结果；重复 ID 的数据若不同，结果按明确的“保留首次出现”规则随首次出现内容决定。
+Inputs are not modified. Repeated runs on the same valid data, and reordered data with unique IDs, produce identical results. When duplicate IDs have different data, the explicit first-occurrence rule makes the result depend on which occurrence appears first.
 
-## 输入验证与 warnings
+## Input validation & warnings
 
-| 条件                                                      | 行为与警告                                                  |
-| --------------------------------------------------------- | ----------------------------------------------------------- |
-| budget、availableCrews、hoursPerCrew 为 NaN、非有限或负数 | 各自按 0 处理并警告                                         |
-| availableCrews 非整数                                     | 保留原值并警告                                              |
-| crews × hoursPerCrew 溢出为非有限值                       | capacityHours 按 0 处理并警告                               |
-| budget 或容量为 0                                         | 返回无选择计划并警告；即使站点免费或零工时，也不选择        |
-| estimatedCost / estimatedHours 为 NaN、非有限或负数       | 排除该站点，记入 excludedSiteIds 并警告，不计入候选风险分母 |
-| riskScore 为 NaN 或非有限                                 | 同上；有限负分不会被排除，目标函数自行决定是否选择          |
-| cost 或 hours 为 0                                        | 允许，警告数据可疑                                          |
-| 重复 ID                                                   | 仅保留第一次出现，并警告；后续副本不重复计入分母            |
-| 单站成本或工时超出约束                                    | 不可选，但仍计入候选风险分母；合并为一条带数量的警告        |
-| 空列表或没有有效站点                                      | algorithm 为 empty，覆盖率分母为 0 时返回 0                 |
+| Condition                                                               | Behavior and warning                                                                                            |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| budget, availableCrews, or hoursPerCrew is NaN, non-finite, or negative | Treat each invalid value as 0 and warn                                                                          |
+| availableCrews is not an integer                                        | Keep the supplied value and warn                                                                                |
+| crews × hoursPerCrew overflows to a non-finite value                    | Treat capacityHours as 0 and warn                                                                               |
+| budget or capacity is 0                                                 | Return no selections and warn, even if a site is free or requires zero hours                                    |
+| estimatedCost / estimatedHours is NaN, non-finite, or negative          | Exclude the site, record it in excludedSiteIds, warn, and omit it from the candidate risk denominator           |
+| riskScore is NaN or non-finite                                          | Same as above; finite negative scores are not excluded, and the objective determines whether to select them     |
+| cost or hours is 0                                                      | Allow it and warn that the data is suspicious                                                                   |
+| Duplicate ID                                                            | Keep only the first occurrence and warn; later copies do not contribute to the denominator                      |
+| A site's cost or hours exceeds a constraint                             | Not selectable, but still included in the candidate risk denominator; issue one combined warning with the count |
+| Empty list or no valid sites                                            | algorithm is empty; return coverage of 0 when the denominator is 0                                              |
 
-`candidateCount` 为去重、排除无效站点后的数量，包含单站超限者。`excludedSiteIds` 记录无效站点，重复项通过 warnings 说明。未知降雨场景由 `scoreSite` 拒绝；优化器消费已评分站点，不会根据 constraints.rainfallScenario 重新评分。
+`candidateCount` is the count after deduplication and exclusion of invalid sites, including individually over-limit sites. `excludedSiteIds` records invalid sites; duplicates are explained through warnings. `scoreSite` rejects unknown rainfall scenarios. The optimizer consumes scored sites and does not rescore them based on constraints.rainfallScenario.
 
-## 算法、离散化与限制
+## Algorithms, discretization & limits
 
-| 条件                       | 算法                 | 最优性                                                   |
-| -------------------------- | -------------------- | -------------------------------------------------------- |
-| 无有效站点、零预算或零容量 | empty                | 遵守零资源不选择策略                                     |
-| 有效站点 n ≤ 20            | exhaustive           | 对整数价值目标全局最优                                   |
-| n > 20 且离散表可容纳      | dynamic-programming  | 对离散问题精确；满足下述整倍数条件才声明真实问题全局最优 |
-| 粗化后仍不可容纳           | greedy-approximation | 不保证全局最优，返回 warning                             |
+| Condition                                     | Algorithm            | Optimality                                                                                                                        |
+| --------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| No valid sites, zero budget, or zero capacity | empty                | Follows the policy of selecting nothing with zero resources                                                                       |
+| Valid sites n ≤ 20                            | exhaustive           | Globally optimal for the integer-value objective                                                                                  |
+| n > 20 and the discrete table fits            | dynamic-programming  | Exact for the discretized problem; claims global optimality for the real problem only under the multiple-of-unit conditions below |
+| Still does not fit after coarsening           | greedy-approximation | No global optimality guarantee; returns a warning                                                                                 |
 
-DP 是二维 0/1 knapsack，每个站点最多选择一次：
+DP is a two-dimensional 0/1 knapsack: each site can be selected at most once.
 
-- 初始 `costUnit = max(1, ceil(budget / 5000))` 美元，`hourUnit = 0.25` 小时。
-- `B = floor(budget / costUnit)`，`H = floor(capacity / hourUnit)`。
-- 站点消耗为 `ceil(cost / costUnit)`、`ceil(hours / hourUnit)`。向上取整保守地保证真实资源可行，但可能损失本来可行的更好方案。
-- `Uint8Array` keep table 限制为 `n * (B + 1) * (H + 1) ≤ 60,000,000` cells。超限时将较大离散维度的单位翻倍，最多 32 次，再超限则回退贪心。
-- DP 的 `globallyOptimal` 仅在**每个有效站点**的 cost 和 hours 都是最终单位的精确整数倍时为 true，包含单站超限站点在内。否则为 false，并在 disclaimers 说明只对离散问题精确。该保证针对整数百分之一风险价值目标。
-- 贪心按 `value / (cost / budget + hours / capacity)` 降序，比例相同时按规范 ID 顺序；正价值且零资源的比率视为无限大。仅加入可行的正价值站点，`globallyOptimal` 永远为 false。
+- Initially, `costUnit = max(1, ceil(budget / 5000))` dollars and `hourUnit = 0.25` hours.
+- `B = floor(budget / costUnit)` and `H = floor(capacity / hourUnit)`.
+- Site resource consumption is `ceil(cost / costUnit)` and `ceil(hours / hourUnit)`. Rounding up conservatively preserves real-resource feasibility, but may exclude a better plan that was feasible before discretization.
+- The `Uint8Array` keep table is limited to `n * (B + 1) * (H + 1) ≤ 60,000,000` cells. When the limit is exceeded, the unit of the larger discrete dimension is doubled, up to 32 times, before falling back to greedy if it still does not fit.
+- DP's `globallyOptimal` is true only when cost and hours for **every valid site**, including individually over-limit sites, are exact integer multiples of the final units. Otherwise, it is false and disclaimers state that the result is exact only for the discretized problem. This guarantee applies to the integer-hundredths risk-value objective.
+- Greedy sorts by `value / (cost / budget + hours / capacity)` descending, breaking ratio ties by canonical ID order. Positive-value sites requiring zero resources have an infinite ratio. It adds only feasible positive-value sites, and `globallyOptimal` is always false.
 
-穷举最坏时间 `O(2^n · n)`，递归及选中索引空间 `O(n)`。DP 核心时间与空间为 `O(n · B · H)`，另有滚动 `Float64Array` 指标表；字典序平局重建每次增加 `O(n log n)`，因此大量平局时总时间上界更高，可达 `O(n² · B · H · log n)`。最终状态回溯为 `O(n · B · H)`。60M 限制只覆盖 keep table（约 60MB），不是整个进程内存上限。贪心排序时间 `O(n log n)`、空间 `O(n)`。
+Exhaustive search has worst-case time `O(2^n · n)` and `O(n)` space for recursion and selected indices. DP core time and space are `O(n · B · H)`, with additional rolling `Float64Array` metric tables. Lexical tie reconstruction adds `O(n log n)` per tie, so many ties can raise the total time bound to `O(n² · B · H · log n)`. Final state reconstruction takes `O(n · B · H)`. The 60M limit covers only the keep table (about 60MB), not total process memory. Greedy sorting takes `O(n log n)` time and `O(n)` space.
 
-所有选择在返回前重新累加真实成本与工时并核验：仅最终复核使用 `1e-9 * max(1, budget)` / `1e-9 * max(1, capacity)` 容差，以吸收 DP 与规范 ID 顺序求和产生的浮点尾差；搜索阶段没有该容差。超过容差会抛错。聚合结果或两位小数舍入溢出为非有限值也会抛错。
+Before returning, all selections are checked by re-summing real costs and hours. Only this final check uses tolerances of `1e-9 * max(1, budget)` / `1e-9 * max(1, capacity)` to absorb floating-point differences between DP accumulation and canonical ID-order summation. Search feasibility does not use these tolerances. Exceeding the tolerance throws an error. An error is also thrown if aggregate results or two-decimal rounding overflow to non-finite values.
 
-成本、余额、总工时、风险合计和覆盖百分比返回两位小数。容量元数据保留实际归一化容量。显示舍入与复核的真实值可能略有差异；货币单位建议使用可表示的业务精度。
+Costs, remaining budget, total hours, risk totals, and coverage percentage are returned to two decimal places. Capacity metadata preserves the actual normalized capacity. Display rounding may differ slightly from the real values used for verification; use representable business precision for monetary units.
 
-## 覆盖率
+## Coverage
 
 ```text
-candidateRiskScore = 去重后有效候选站点的 riskScore 之和（包含单站超限者）
-riskScoreCovered = 已选站点的 riskScore 之和
+candidateRiskScore = sum of riskScore over deduplicated valid candidate sites (including individually over-limit sites)
+riskScoreCovered = sum of riskScore over selected sites
 coveragePercentage = riskScoreCovered / candidateRiskScore * 100
 ```
 
-分母为 0 时覆盖率为 0。聚合使用原始 riskScore，目标排序使用整数百分之一价值；最后再统一舍入。正常 scoreSite 输出为非负风险分。
+Coverage is 0 when the denominator is 0. Aggregation uses original riskScore values, while objective comparisons use integer hundredths; rounding happens at the end. Normal scoreSite output has nonnegative risk scores.
 
-`metadata.disclaimers` 始终包含导出的 `COVERAGE_DISCLAIMER`：
+`metadata.disclaimers` always includes the exported `COVERAGE_DISCLAIMER`:
 
 > Coverage is the share of candidate risk-score selected, NOT flooding prevented and not a mitigation estimate.
 
-覆盖率是**候选风险评分被选中的份额**，不代表防止的洪水比例，也不是减灾效果估计。
+Coverage is the **share of candidate risk-score selected**, not the proportion of flooding prevented or an estimate of mitigation effectiveness.
 
-## 实测性能
+## Measured performance
 
-环境：Node v24.22.0、macOS arm64、Apple M5。直接使用本仓库已安装 TypeScript 的 `transpileModule` 转译源码，在 Node 内加载运行；不含转译时间。每场景先预热 1 次，再测量 5 次同步函数调用，记录中位数。结果是本机样例测量，不是跨设备性能保证。
+Environment: Node v24.22.0, macOS arm64, Apple M5. Source was transpiled directly with the repository's installed TypeScript `transpileModule` and loaded in Node; transpilation time is excluded. Each scenario had 1 warm-up call followed by 5 timed synchronous calls, with the median recorded. These are local sample measurements, not performance guarantees across devices.
 
-| 场景                                 | 预算 / 容量    | 5 次耗时（ms）                         | 中位数   | 结果                     |
-| ------------------------------------ | -------------- | -------------------------------------- | -------- | ------------------------ |
-| 30 站点 demo                         | $25,000 / 24h  | 106.88, 77.80, 72.17, 66.32, 74.50     | 74.50ms  | 14 站点，$24,811，23.75h |
-| 50 个同成本/工时/评分站点（ID 唯一） | $25,000 / 24h  | 57.57, 65.69, 69.84, 71.42, 61.92      | 65.69ms  | 24 站点，$24,000，24h    |
-| 60 站点                              | $100,000 / 24h | 291.07, 258.05, 255.22, 259.35, 259.33 | 259.33ms | 16 站点，$33,576，24h    |
+| Scenario                                                | Budget / capacity | 5 timings (ms)                         | Median   | Result                    |
+| ------------------------------------------------------- | ----------------- | -------------------------------------- | -------- | ------------------------- |
+| 30-site demo                                            | $25,000 / 24h     | 106.88, 77.80, 72.17, 66.32, 74.50     | 74.50ms  | 14 sites, $24,811, 23.75h |
+| 50 sites with identical costs/hours/scores (unique IDs) | $25,000 / 24h     | 57.57, 65.69, 69.84, 71.42, 61.92      | 65.69ms  | 24 sites, $24,000, 24h    |
+| 60 sites                                                | $100,000 / 24h    | 291.07, 258.05, 255.22, 259.35, 259.33 | 259.33ms | 16 sites, $33,576, 24h    |
 
-三个场景均使用 DP；30/60 站点不满足全部成本整倍数条件，globallyOptimal 为 false；50 站点为 true。30 站点单元测试另有 `<500ms` 断言。50 站点取下方 sample 的 identical=true，60 站点取 sample(60)，预算改为 100000；其余参数保持不变。
+All three scenarios use DP. The 30/60-site scenarios do not satisfy the multiple-of-cost-unit condition for all sites, so globallyOptimal is false; it is true for the 50-site scenario. The 30-site unit test also asserts `<500ms`. For 50 sites, use sample below with identical=true. For 60 sites, use sample(60) and change the budget to 100000; keep other parameters unchanged.
 
-## Dias / Akhil 集成
+## Integration for Dias & Akhil
 
-从项目根目录视角导入 `lib/risk` 与 `lib/optimization`（实际相对路径随调用方目录调整）。Dias 的 `lib/ai` 可分别使用 `../risk`、`../optimization`；顶层 `components` 可使用 `../lib/risk`、`../lib/optimization`。无需新的依赖。
+Import `lib/risk` and `lib/optimization` from the project root perspective, adjusting relative paths for the calling directory. Dias's `lib/ai` can use `../risk` and `../optimization`; top-level `components` can use `../lib/risk` and `../lib/optimization`. No new dependencies are needed.
 
 ```typescript
 scoreSite(site: CandidateSite, rainfallScenario: RainfallScenario): ScoredSite
 createInterventionPlan(sites: ScoredSite[], constraints: PlanningConstraints): InterventionPlanResult
 ```
 
-`CandidateSite`、`ScoredSite`、`RainfallScenario` 在 `types/floodzero.ts`。`PlanningConstraints`、`InterventionPlan` 暂在 `lib/optimization/types.ts`，有 TODO 等 Jason 移入共享类型；`InterventionPlanResult`、`OptimizationMetadata` 与 `COVERAGE_DISCLAIMER` 也从 `lib/optimization/index.ts` 重导出。
+`CandidateSite`, `ScoredSite`, and `RainfallScenario` live in `types/floodzero.ts`. `PlanningConstraints` and `InterventionPlan` currently live in `lib/optimization/types.ts`, with a TODO for Jason to move them into `types/floodzero.ts`; this branch has not yet been rebased on main. `InterventionPlanResult`, `OptimizationMetadata`, and `COVERAGE_DISCLAIMER` are also re-exported from `lib/optimization/index.ts`.
 
-以下是实际运行的确定性 demo 数据与调用代码，应用内可直接复用：
+The following deterministic demo data and call were actually run and can be reused in the application:
 
 ```typescript
 import { scoreSite } from "../risk";
@@ -160,7 +160,7 @@ const constraints: PlanningConstraints = {
 const plan = createInterventionPlan(sample(30), constraints);
 ```
 
-实际输出节选：`selectedSites` 共 14 项，此处只展示前 2 项且省略各站点其余字段；所有总量对应完整的 14 项。
+Actual output excerpt: `selectedSites` contains 14 entries; only the first 2 are shown here, with other site fields omitted. All totals correspond to the full 14 selections.
 
 ```json
 {
@@ -191,8 +191,8 @@ const plan = createInterventionPlan(sample(30), constraints);
 }
 ```
 
-Dias：AI 只能解释本函数返回的数值和选择；将 warnings、metadata.disclaimers 一并传入解释流程，不能由模型改写评分或选址。
+Dias: AI may only explain the numbers and selections returned by this function. Pass warnings and metadata.disclaimers into the explanation flow; the model must not rewrite scores or selections.
 
-Akhil：降雨变化时先用新场景重新 scoreSite，再 createInterventionPlan；预算或班组变化只需重新优化已评分站点。呈现 warnings、启发式含义、覆盖率免责声明和 globallyOptimal 状态。捕获未知场景 Error，给出输入验证提示；不要把离散精确或贪心结果标成无条件全局最优。
+Akhil: When rainfall changes, call scoreSite with the new scenario before createInterventionPlan. Budget or crew changes only require re-optimizing the scored sites. Display warnings, the heuristic meaning, the coverage disclaimer, and globallyOptimal status. Catch the Error for unknown scenarios and show input-validation feedback. Do not label discretized-exact or greedy results as unconditionally globally optimal.
 
-函数不修改输入；返回 selectedSites 中的站点对象仍引用输入对象，调用方若需编辑返回站点，应先复制。
+The functions do not modify inputs. Site objects in returned selectedSites still reference input objects; callers should copy them before editing returned sites.
