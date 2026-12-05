@@ -7,6 +7,7 @@ import type { CandidateState } from "./candidate-data";
 import { rainfallLabels } from "./constraints";
 import { PlanComparisonPanel } from "./plan-comparison";
 import { PlanMetrics, PlanResults } from "./plan-results";
+import { ResultTabs } from "./result-tabs";
 import { RiskMap } from "./risk-map";
 
 export function CandidateResults({
@@ -58,11 +59,15 @@ function LoadedResults({
           </ul>
         )}
       </div>
-      <PlanMetrics plan={plan} constraints={constraints} />
-      <RiskMap sites={scoredSites} selectedSites={plan.selectedSites} />
-      <PlanResults plan={plan} />
-      {sites.length > 0 && <PlanComparisonPanel comparison={comparison} />}
-      {sites.length > 0 && <AiPanel configured={aiConfigured} constraints={constraints} sites={sites} />}
+      <ResultTabs tabs={[
+        { id: "metrics", label: "Plan metrics", content: <PlanMetrics plan={plan} constraints={constraints} /> },
+        { id: "map", label: "Risk map", content: <RiskMap sites={scoredSites} selectedSites={plan.selectedSites} /> },
+        { id: "interventions", label: "Intervention plan", content: <PlanResults plan={plan} /> },
+        ...(sites.length > 0 ? [
+          { id: "comparison", label: "Plan comparison", content: <PlanComparisonPanel comparison={comparison} /> },
+          { id: "assistant", label: "Plan assistant", content: <AiPanel configured={aiConfigured} constraints={constraints} sites={sites} /> },
+        ] : []),
+      ]} />
     </>
   );
 }
